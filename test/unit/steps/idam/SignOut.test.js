@@ -42,6 +42,12 @@ describe('SignOut.js', () => {
         httpOnly: true,
         secure: true
       });
+      resMock.expects('clearCookie').once().withArgs('__id-token', {
+        path: '/',
+        domain: 'hmcts.net',
+        httpOnly: true,
+        secure: true
+      });
       resMock.expects('clearCookie').once().withArgs('__state', {
         path: '/',
         domain: 'hmcts.net',

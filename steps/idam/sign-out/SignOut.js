@@ -14,6 +14,12 @@ class SignOut extends ExitPoint {
       httpOnly: true,
       secure: true
     });
+    res.clearCookie(idam.idTokenCookieName, {
+      path: '/',
+      domain: req.hostname,
+      httpOnly: true,
+      secure: true
+    });
     res.clearCookie('__state', {
       path: '/',
       domain: req.hostname,

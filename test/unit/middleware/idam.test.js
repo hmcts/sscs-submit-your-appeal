@@ -44,6 +44,7 @@ describe('middleware/idam', () => {
 
   it('should contain all keys', () => {
     expect(idam).to.have.all.keys(
+      'idTokenCookieName',
       'getIdamArgs',
       'authenticate',
       'buildEndSessionUrl',
@@ -65,7 +66,9 @@ describe('middleware/idam', () => {
 
       idam.logout(reqWithToken, { clearCookie }, next);
 
-      expect(clearCookie).to.have.been.calledOnceWith(tokenCookieName, { domain: 'host' });
+      expect(clearCookie).to.have.been.calledTwice;
+      expect(clearCookie).to.have.been.calledWith(tokenCookieName, { domain: 'host' });
+      expect(clearCookie).to.have.been.calledWith(idam.idTokenCookieName, { domain: 'host' });
       expect(deleteStub).to.not.have.been.called;
       expect(middleWareStub).to.not.have.been.called;
       expect(next).to.have.been.calledOnce;
@@ -157,7 +160,7 @@ describe('middleware/idam', () => {
       expect(redirectUrl.searchParams.get('scope')).to.equal('openid profile roles');
     });
 
-    it('should exchange the code for a session and store only the auth token cookie', async() => {
+    it('should exchange the code for a session and store the auth token and id token cookies', async() => {
       const redirect = sandbox.stub();
       const cookie = sandbox.stub();
       const clearCookie = sandbox.stub();
@@ -179,12 +182,29 @@ describe('middleware/idam', () => {
         client_secret: idam.getIdamArgs().idamSecret
       });
       expect(tokenOptions).to.not.have.any.keys('username', 'password');
-      expect(cookie).to.have.been.calledOnceWith(tokenCookieName, 'anAccessToken');
+      expect(cookie).to.have.been.calledTwice;
+      expect(cookie).to.have.been.calledWith(tokenCookieName, 'anAccessToken');
+      expect(cookie).to.have.been.calledWith(idam.idTokenCookieName, 'anIdToken');
       expect(clearCookie).to.have.been.calledWith(stateCookieName);
       expect(getStub.firstCall.args[1].headers.Authorization).to.equal('Bearer anAccessToken');
       expect(reqWithCode.idam).to.deep.equal({ userDetails });
       expect(next).to.have.been.calledOnce;
       expect(redirect).to.not.have.been.called;
+    });
+
+    it('should not store an id token cookie when idam does not return an id token', async() => {
+      const cookie = sandbox.stub();
+      const clearCookie = sandbox.stub();
+      sandbox.stub(got, 'post').returns({
+        json: sandbox.stub().resolves({ access_token: 'anAccessToken' })
+      });
+      stubUserInfo();
+      const reqWithCode = Object.assign({}, req, { query: { code: 'aCode', state: 'aState' } });
+
+      await idam.landingPage(reqWithCode, { redirect: sandbox.stub(), cookie, clearCookie }, next);
+
+      expect(cookie).to.have.been.calledOnceWith(tokenCookieName, 'anAccessToken');
+      expect(next).to.have.been.calledOnce;
     });
 
     it('should redirect to the index page when there is no state to verify the callback against', async() => {
@@ -250,14 +270,27 @@ describe('middleware/idam', () => {
 
       await idam.userDetails()(reqWithToken, { clearCookie }, next);
 
-      expect(clearCookie).to.have.been.calledOnceWith(tokenCookieName);
+      expect(clearCookie).to.have.been.calledTwice;
+      expect(clearCookie).to.have.been.calledWith(tokenCookieName);
+      expect(clearCookie).to.have.been.calledWith(idam.idTokenCookieName);
       expect(reqWithToken.idam).to.be.undefined;
       expect(next).to.have.been.calledOnce;
     });
   });
 
   describe('buildEndSessionUrl', () => {
-    it('builds the idam end-session url with the post_logout_redirect_uri and no id_token_hint', () => {
+    it('builds the idam end-session url with the post_logout_redirect_uri and id_token_hint when an id token cookie is present', () => {
+      const reqWithIdToken = Object.assign({}, req, { cookies: { [idam.idTokenCookieName]: 'anIdToken' } });
+
+      const endSessionUrl = new URL(idam.buildEndSessionUrl(reqWithIdToken, '/sign-out'));
+
+      expect(endSessionUrl.origin).to.equal('http://localhost:5062');
+      expect(endSessionUrl.pathname).to.equal('/o/endSession');
+      expect(endSessionUrl.searchParams.get('post_logout_redirect_uri')).to.equal('https://host/sign-out');
+      expect(endSessionUrl.searchParams.get('id_token_hint')).to.equal('anIdToken');
+    });
+
+    it('builds the idam end-session url without an id_token_hint when there is no id token cookie', () => {
       const endSessionUrl = new URL(idam.buildEndSessionUrl(req, '/sign-out'));
 
       expect(endSessionUrl.origin).to.equal('http://localhost:5062');
