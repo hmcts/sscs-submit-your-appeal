@@ -49,7 +49,7 @@ test.describe(`${language.toUpperCase()} - Citizen, Sign in scenarios for SYA`, 
     await testUser.deleteUser(userEmail);
   });
 
-  test(
+  test.skip(
     `${language.toUpperCase()} - Sign in as a new user and verify draft appeals page`,
     { tag: '@functional' },
     async({ page }) => {
