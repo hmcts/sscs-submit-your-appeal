@@ -14,6 +14,8 @@ const logger = require('logger');
 const { URL } = require('url');
 const got = require('got');
 
+const idTokenCookieName = '__id-token';
+
 const redirectUri = `${config.node.baseUrl}${paths.idam.authenticated}`;
 const isDevMode = ['development'].includes(process.env.NODE_ENV);
 const useMockIdam = config.get('services.idam.useMock') === 'true';
@@ -144,6 +146,9 @@ const exchangeCodeForSession = (req, res, next, args) => {
         response.access_token,
         args.hostName
       );
+      if (response.id_token) {
+        idamCookies.set(res, idTokenCookieName, response.id_token, args.hostName);
+      }
       req.cookies = req.cookies || {};
       req.cookies[tokenCookieName] = response.access_token;
       return getUserDetails(response.access_token);
@@ -164,6 +169,10 @@ const buildEndSessionUrl = (req, postLogoutRedirectPath) => {
     'post_logout_redirect_uri',
     `${protocol}://${req.get('host')}${postLogoutRedirectPath}`
   );
+  const idToken = idamCookies.get(req, idTokenCookieName);
+  if (idToken) {
+    endSessionUrl.searchParams.append('id_token_hint', idToken);
+  }
   return endSessionUrl.href;
 };
 
@@ -180,11 +189,13 @@ const loadUserDetails = () => (req, res, next) => {
     .catch(error => {
       logger.exception(error, 'middleware/idam');
       idamCookies.remove(res, tokenCookieName);
+      idamCookies.remove(res, idTokenCookieName);
       next();
     });
 };
 
 const methods = {
+  idTokenCookieName,
   getIdamArgs: () => idamArgs,
   authenticate: redirectToIdam,
   buildEndSessionUrl,
@@ -205,6 +216,7 @@ const methods = {
       return next();
     }
     res.clearCookie(tokenCookieName, { domain: args.hostName });
+    res.clearCookie(idTokenCookieName, { domain: args.hostName });
     if (useMock) {
       return middleware.logout(args)(req, res, next);
     }
