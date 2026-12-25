@@ -7870,8 +7870,8 @@ __metadata:
   linkType: hard
 
 "mocha@npm:^11.7.6":
-  version: 11.7.6
-  resolution: "mocha@npm:11.7.6"
+  version: 11.8.2
+  resolution: "mocha@npm:11.8.2"
   dependencies:
     browser-stdout: "npm:^1.3.1"
     chokidar: "npm:^4.0.1"
@@ -7897,7 +7897,7 @@ __metadata:
   bin:
     _mocha: bin/_mocha
     mocha: bin/mocha.js
-  checksum: 10/a083a65d4a2e74129ef06a77246088159e6dda09f3098e53b93edfd3df32a16d4c32a8ad37845da896365c29da44d1c0d5e6daa8062ad21dec2ebff71ce785c6
+  checksum: 10/da4bfc1b52d5cd3bb41e9343851325ea1acea38c2c09d199d26c3c4ead9b50f89bd1be62641935a63922e01a06978f22f093efefbab07b8c69cd1890c6c15e6e
   languageName: node
   linkType: hard
 
